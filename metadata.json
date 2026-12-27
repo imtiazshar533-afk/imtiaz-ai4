@@ -1,0 +1,6 @@
+{
+  "name": "Imtiaz AI",
+  "description": "All-in-one AI assistant for Urdu translation, photo & video analysis, voice chat, coding, design, research, shop accounts, and honest hardware capability tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
