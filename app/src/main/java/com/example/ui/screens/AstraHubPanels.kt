@@ -177,16 +177,21 @@ fun AstraEyeVideoPanel(
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview()
     ) { bitmap ->
-        if (bitmap != null) onBitmapPicked(bitmap)
+        if (bitmap != null) {
+            onBitmapPicked(bitmap)
+            Toast.makeText(context, "تصویر آ گئی! (Frame captured)", Toast.LENGTH_SHORT).show()
+        }
     }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            runCatching { cameraLauncher.launch(null) }
+            runCatching { cameraLauncher.launch(null) }.onFailure {
+                Toast.makeText(context, "کیمرہ دستیاب نہیں ہے۔ ویڈیو یا گیلری استعمال کریں۔", Toast.LENGTH_LONG).show()
+            }
         } else {
-            Toast.makeText(context, "Camera permission denied.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "کیمرہ کی اجازت نہیں ملی۔", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -248,15 +253,29 @@ fun AstraEyeVideoPanel(
                 }
 
                 if (attachedBitmap != null) {
-                    Image(
-                        bitmap = attachedBitmap.asImageBitmap(),
-                        contentDescription = "Captured preview frame",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(4f / 3f)
-                            .clip(RoundedCornerShape(14.dp))
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Image(
+                            bitmap = attachedBitmap.asImageBitmap(),
+                            contentDescription = "Captured preview frame",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(4f / 3f)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                        ) {
+                            IconButton(
+                                onClick = { onBitmapPicked(null) },
+                                modifier = Modifier.testTag("astra_remove_eye_photo")
+                            ) {
+                                Icon(Icons.Rounded.Clear, contentDescription = "Remove frame", tint = CoralAlert)
+                            }
+                        }
+                    }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -430,8 +449,9 @@ fun AstraPictureVisionPanel(
                 }
                 if (decoded != null) {
                     onBitmapPicked(decoded)
+                    Toast.makeText(context, "تصویر منتخب ہو گئی! (Photo ready)", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(context, "Could not load photo. Try another image.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "تصویر نہیں کھل سکی۔ کوئی اور تصویر چنیں۔", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -440,7 +460,10 @@ fun AstraPictureVisionPanel(
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview()
     ) { bitmap ->
-        if (bitmap != null) onBitmapPicked(bitmap)
+        if (bitmap != null) {
+            onBitmapPicked(bitmap)
+            Toast.makeText(context, "کیمرہ تصویر آ گئی! (Photo captured)", Toast.LENGTH_SHORT).show()
+        }
     }
 
     val cameraPerm = rememberLauncherForActivityResult(
@@ -448,10 +471,10 @@ fun AstraPictureVisionPanel(
     ) { granted ->
         if (granted) {
             runCatching { cameraLauncher.launch(null) }.onFailure {
-                Toast.makeText(context, "Camera unavailable. Pick from Gallery instead.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "کیمرہ دستیاب نہیں ہے۔ گیلری سے تصویر چنیں۔", Toast.LENGTH_LONG).show()
             }
         } else {
-            Toast.makeText(context, "Camera denied. Pick from Gallery instead.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "کیمرہ کی اجازت نہیں ملی۔ گیلری سے تصویر چنیں۔", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -465,15 +488,29 @@ fun AstraPictureVisionPanel(
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (attachedBitmap != null) {
-                    Image(
-                        bitmap = attachedBitmap.asImageBitmap(),
-                        contentDescription = "Selected picture",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(4f / 3f)
-                            .clip(RoundedCornerShape(14.dp))
-                    )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Image(
+                            bitmap = attachedBitmap.asImageBitmap(),
+                            contentDescription = "Selected picture",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(4f / 3f)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                        ) {
+                            IconButton(
+                                onClick = { onBitmapPicked(null) },
+                                modifier = Modifier.testTag("astra_remove_photo")
+                            ) {
+                                Icon(Icons.Rounded.Clear, contentDescription = "Remove photo", tint = CoralAlert)
+                            }
+                        }
+                    }
                 } else {
                     Box(
                         modifier = Modifier
@@ -556,7 +593,7 @@ fun AstraSearchPanel(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Search 62 tools, saved memories, or web…") },
+            placeholder = { Text("Search 100 tools, saved memories, or web…") },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary) },
             trailingIcon = {
                 if (query.isNotEmpty()) {

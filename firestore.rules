@@ -1,0 +1,141 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLocation(loc) {
+      return loc in ['CITY_NIGHT', 'KARACHI_CLIFTON', 'LAHORE_MALL', 'MURREE_HILLS', 'DESERT_HIGHWAY', 'CITY_DAY'];
+    }
+
+    function isValidWeather(w) {
+      return w in ['CLEAR', 'RAIN', 'SNOW', 'FOG', 'SUNSET'];
+    }
+
+    function isValidGameSave(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.worldTitle is string && data.worldTitle.size() >= 1 && data.worldTitle.size() <= 80 &&
+        data.location is string && isValidLocation(data.location) &&
+        data.weather is string && isValidWeather(data.weather) &&
+        data.carCount is int && data.carCount >= 0 && data.carCount <= 12 &&
+        data.truckCount is int && data.truckCount >= 0 && data.truckCount <= 8 &&
+        data.policeCount is int && data.policeCount >= 0 && data.policeCount <= 6 &&
+        data.busCount is int && data.busCount >= 0 && data.busCount <= 5 &&
+        data.bikeCount is int && data.bikeCount >= 0 && data.bikeCount <= 8 &&
+        data.treeDensity is int && data.treeDensity >= 0 && data.treeDensity <= 6 &&
+        data.buildingDensity is int && data.buildingDensity >= 0 && data.buildingDensity <= 6 &&
+        data.speedMultiplier is number && data.speedMultiplier >= 0.5 && data.speedMultiplier <= 2.5 &&
+        data.nightMode is bool &&
+        data.headlightsEnabled is bool &&
+        data.playerLane is number && data.playerLane >= -1.0 && data.playerLane <= 1.0 &&
+        data.distanceMeters is number && data.distanceMeters >= 0.0 && data.distanceMeters <= 100000000.0 &&
+        data.saveCount is int && data.saveCount >= 0 && data.saveCount <= 1000000 &&
+        data.lastPrompt is string && data.lastPrompt.size() <= 240 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTeamMeetingMessage(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.speakerId is string && data.speakerId in ['owner', 'jarvis', 'editor', 'manager', 'munshi'] &&
+        data.speakerName is string && data.speakerName.size() >= 1 && data.speakerName.size() <= 80 &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 80 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
+        data.meetingTitle is string && data.meetingTitle.size() >= 1 && data.meetingTitle.size() <= 100 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // Primary permanent Real Game Maker collection — deletion strictly forbidden
+    match /Geems/{gameId} {
+      allow get: if isSignedIn() && isValidId(gameId) &&
+        (resource == null || resource.data.userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        isValidId(gameId) &&
+        incoming().keys().hasAll([
+          'userId', 'worldTitle', 'location', 'weather',
+          'carCount', 'truckCount', 'policeCount', 'busCount', 'bikeCount',
+          'treeDensity', 'buildingDensity', 'speedMultiplier',
+          'nightMode', 'headlightsEnabled', 'playerLane',
+          'distanceMeters', 'saveCount', 'lastPrompt', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'worldTitle', 'location', 'weather',
+          'carCount', 'truckCount', 'policeCount', 'busCount', 'bikeCount',
+          'treeDensity', 'buildingDensity', 'speedMultiplier',
+          'nightMode', 'headlightsEnabled', 'playerLane',
+          'distanceMeters', 'saveCount', 'lastPrompt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidGameSave(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(gameId) &&
+        existing().userId == request.auth.uid &&
+        isValidGameSave(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'worldTitle', 'location', 'weather',
+          'carCount', 'truckCount', 'policeCount', 'busCount', 'bikeCount',
+          'treeDensity', 'buildingDensity', 'speedMultiplier',
+          'nightMode', 'headlightsEnabled', 'playerLane',
+          'distanceMeters', 'saveCount', 'lastPrompt', 'updatedAt'
+        ]);
+
+      // Protect Geems saves permanently — never delete
+      allow delete: if false;
+    }
+
+    // Legacy user-scoped game saves kept read/write safe for migration
+    match /users/{userId}/games/{gameId} {
+      allow get: if isOwner(userId) && isValidId(gameId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(gameId) && isValidGameSave(incoming());
+      allow update: if isOwner(userId) && isValidId(gameId) && isValidGameSave(incoming()) &&
+        incoming().userId == existing().userId && incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    // Saved AI Team Meeting chats per user
+    match /users/{userId}/team_meeting_chats/{messageId} {
+      allow get: if isOwner(userId) && isValidId(messageId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(messageId) &&
+        incoming().keys().hasAll([
+          'userId', 'speakerId', 'speakerName', 'role', 'message', 'meetingTitle', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'speakerId', 'speakerName', 'role', 'message', 'meetingTitle', 'createdAt'
+        ]) &&
+        isValidTeamMeetingMessage(incoming());
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(messageId);
+    }
+  }
+}

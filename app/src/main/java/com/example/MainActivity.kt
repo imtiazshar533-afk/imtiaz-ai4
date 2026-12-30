@@ -4,6 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import coil.Coil
 import coil.ImageLoader
 import coil.memory.MemoryCache
@@ -59,6 +64,7 @@ import com.example.ui.theme.ObsidianDeep
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.viewmodel.AppTab
 import com.example.ui.viewmodel.MainViewModel
+import com.example.util.configureAppCheck
 
 private data class NavItem(
     val tab: AppTab,
@@ -79,6 +85,8 @@ private val navItems = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Must run before setContent, ViewModels, or any Firebase operation.
+        configureAppCheck(this, intent)
         configureLightweightImageLoader()
         enableEdgeToEdge()
 
@@ -207,122 +215,160 @@ private fun ImtiazSharApp(viewModel: MainViewModel = viewModel()) {
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                    val detail = activeFeature
-                    if (detail != null) {
-                        FeatureDetailScreen(
-                            feature = detail,
-                            profile = profile,
-                            networkSnapshot = networkSnapshot,
-                            udharEntries = udharEntries,
-                            udharSummary = udharSummary,
-                            attachedBitmap = attachedBitmap,
-                            outputText = featureOutput,
-                            errorText = featureError,
-                            isLoading = isAiLoading,
-                            onBack = { viewModel.closeFeature() },
-                            onBitmapPicked = { viewModel.setAttachedBitmap(it) },
-                            onRunPrompt = { prompt, feature, hasPhoto ->
-                                viewModel.runFeaturePrompt(prompt, feature, hasPhoto)
-                            },
-                            onRefreshNetwork = { viewModel.refreshNetwork() },
-                            onAddUdhar = { name, phone, amount, note ->
-                                viewModel.addUdharEntry(name, phone, amount, note)
-                            },
-                            onToggleUdharSettled = { viewModel.toggleUdharSettled(it) },
-                            onDeleteUdhar = { viewModel.deleteUdharEntry(it) },
-                            onSaveOwnerPin = { viewModel.saveOwnerPin(it) },
-                            onClearOwnerPin = { viewModel.clearOwnerPin() },
-                            onSetOwnerMode = { viewModel.setOwnerMode(it) }
-                        )
-                    } else if (isAstraHubOpen) {
-                        AstraHubScreen(
-                            activeModule = activeAstraModule,
-                            profile = profile,
-                            memories = astraMemories,
-                            attachedBitmap = attachedBitmap,
-                            outputText = featureOutput,
-                            errorText = featureError,
-                            isLoading = isAiLoading,
-                            onBackToTools = { viewModel.closeAstraHub() },
-                            onOpenModule = { viewModel.openAstraModule(it) },
-                            onCloseModule = { viewModel.closeAstraModule() },
-                            onOpenTool = { tool ->
-                                viewModel.closeAstraHub()
-                                viewModel.openFeature(tool)
-                            },
-                            onOpenVoiceHub = { viewModel.selectTab(AppTab.VOICE) },
-                            onVoiceGenderChange = { viewModel.setVoiceGender(it) },
-                            onBitmapPicked = { viewModel.setAttachedBitmap(it) },
-                            onRunPrompt = { prompt, module, hasPhoto ->
-                                viewModel.runAstraPrompt(prompt, module, hasPhoto)
-                            },
-                            onAddMemory = { title, content, tag ->
-                                viewModel.addAstraMemory(title, content, tag)
-                            },
-                            onTogglePinMemory = { viewModel.toggleAstraMemoryPin(it) },
-                            onDeleteMemory = { viewModel.deleteAstraMemory(it) },
-                            onSaveAsTask = { title, goal ->
-                                viewModel.addTask(title, goal, 4)
-                            }
-                        )
-                    } else {
-                        when (selectedTab) {
-                            AppTab.HOME -> HomeScreen(
-                                features = features,
-                                searchQuery = searchQuery,
-                                selectedCategory = selectedCategory,
+                    val targetKey = when {
+                        activeFeature != null -> Triple(activeFeature, isAstraHubOpen, selectedTab)
+                        isAstraHubOpen -> Triple(null, true, selectedTab)
+                        else -> Triple(null, false, selectedTab)
+                    }
+                    AnimatedContent(
+                        targetState = targetKey,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(180)) togetherWith
+                                fadeOut(animationSpec = tween(140))
+                        },
+                        label = "screen_transition"
+                    ) { (detail, astraOpen, tab) ->
+                        if (detail != null) {
+                            FeatureDetailScreen(
+                                feature = detail,
                                 profile = profile,
-                                shopSummary = shopSummary,
-                                onSearchChange = { viewModel.updateSearch(it) },
-                                onCategorySelect = { viewModel.selectCategory(it) },
-                                onFeatureClick = { viewModel.openFeature(it) },
-                                onQuickTab = { viewModel.selectTab(it) },
-                                onQuickNetwork = {
-                                    FeatureCatalog.allFeatures.firstOrNull { it.id == "camera_network_speed" }
-                                        ?.let { viewModel.openFeature(it) }
-                                },
-                                onOpenAstraHub = { viewModel.openAstraHub() }
-                            )
-
-                            AppTab.VOICE -> VoiceChatScreen(
-                                messages = voiceMessages,
-                                profile = profile,
+                                networkSnapshot = networkSnapshot,
+                                udharEntries = udharEntries,
+                                udharSummary = udharSummary,
+                                attachedBitmap = attachedBitmap,
+                                outputText = featureOutput,
+                                errorText = featureError,
                                 isLoading = isAiLoading,
-                                onSendMessage = { viewModel.sendVoiceMessage(it) },
-                                onClearHistory = { viewModel.clearVoiceHistory() },
+                                onBack = { viewModel.closeFeature() },
+                                onBitmapPicked = { viewModel.setAttachedBitmap(it) },
+                                onRunPrompt = { prompt, feature, hasPhoto ->
+                                    viewModel.runFeaturePrompt(prompt, feature, hasPhoto)
+                                },
+                                onRefreshNetwork = { viewModel.refreshNetwork() },
+                                onAddUdhar = { name, phone, amount, note ->
+                                    viewModel.addUdharEntry(name, phone, amount, note)
+                                },
+                                onToggleUdharSettled = { viewModel.toggleUdharSettled(it) },
+                                onDeleteUdhar = { viewModel.deleteUdharEntry(it) },
+                                onSaveOwnerPin = { viewModel.saveOwnerPin(it) },
+                                onClearOwnerPin = { viewModel.clearOwnerPin() },
+                                onSetOwnerMode = { viewModel.setOwnerMode(it) },
                                 onVoiceGenderChange = { viewModel.setVoiceGender(it) }
                             )
-
-                            AppTab.SHOP -> ShopAccountsScreen(
-                                entries = shopEntries,
-                                summary = shopSummary,
-                                onAddEntry = { title, amount, isIncome, category, note ->
-                                    viewModel.addShopEntry(title, amount, isIncome, category, note)
-                                },
-                                onDeleteEntry = { viewModel.deleteShopEntry(it) }
-                            )
-
-                            AppTab.TASKS -> TaskRunnerScreen(
-                                tasks = tasks,
-                                onAddTask = { title, goal, steps -> viewModel.addTask(title, goal, steps) },
-                                onAdvanceTask = { viewModel.advanceTask(it) },
-                                onTogglePause = { viewModel.toggleTaskPause(it) },
-                                onDeleteTask = { viewModel.deleteTask(it) }
-                            )
-
-                            AppTab.ACCOUNT -> AccountPlansScreen(
+                        } else if (astraOpen) {
+                            AstraHubScreen(
+                                activeModule = activeAstraModule,
                                 profile = profile,
-                                onOwnerModeToggle = { viewModel.setOwnerMode(it) },
-                                onVoiceGenderChange = { viewModel.setVoiceGender(it) },
-                                onOpenOwnerLock = {
-                                    FeatureCatalog.allFeatures.firstOrNull { it.id == "owner_special_lock" }
-                                        ?.let { viewModel.openFeature(it) }
+                                memories = astraMemories,
+                                attachedBitmap = attachedBitmap,
+                                outputText = featureOutput,
+                                errorText = featureError,
+                                isLoading = isAiLoading,
+                                onBackToTools = { viewModel.closeAstraHub() },
+                                onOpenModule = { viewModel.openAstraModule(it) },
+                                onCloseModule = { viewModel.closeAstraModule() },
+                                onOpenTool = { tool ->
+                                    viewModel.closeAstraHub()
+                                    viewModel.openFeature(tool)
                                 },
-                                onOpenUdharBook = {
-                                    FeatureCatalog.allFeatures.firstOrNull { it.id == "udhar_book_ai" }
-                                        ?.let { viewModel.openFeature(it) }
+                                onOpenVoiceHub = { viewModel.selectTab(AppTab.VOICE) },
+                                onVoiceGenderChange = { viewModel.setVoiceGender(it) },
+                                onBitmapPicked = { viewModel.setAttachedBitmap(it) },
+                                onRunPrompt = { prompt, module, hasPhoto ->
+                                    viewModel.runAstraPrompt(prompt, module, hasPhoto)
+                                },
+                                onAddMemory = { title, content, tag ->
+                                    viewModel.addAstraMemory(title, content, tag)
+                                },
+                                onTogglePinMemory = { viewModel.toggleAstraMemoryPin(it) },
+                                onDeleteMemory = { viewModel.deleteAstraMemory(it) },
+                                onSaveAsTask = { title, goal ->
+                                    viewModel.addTask(title, goal, 4)
                                 }
                             )
+                        } else {
+                            when (tab) {
+                                AppTab.HOME -> HomeScreen(
+                                    features = features,
+                                    searchQuery = searchQuery,
+                                    selectedCategory = selectedCategory,
+                                    profile = profile,
+                                    shopSummary = shopSummary,
+                                    onSearchChange = { viewModel.updateSearch(it) },
+                                    onCategorySelect = { viewModel.selectCategory(it) },
+                                    onFeatureClick = { viewModel.openFeature(it) },
+                                    onQuickTab = { viewModel.selectTab(it) },
+                                    onQuickNetwork = {
+                                        FeatureCatalog.allFeatures.firstOrNull { it.id == "camera_network_speed" }
+                                            ?.let { viewModel.openFeature(it) }
+                                    },
+                                    onQuickGame = {
+                                        FeatureCatalog.allFeatures.firstOrNull { it.id == "game_creator" }
+                                            ?.let { viewModel.openFeature(it) }
+                                    },
+                                    onQuickTranslate = {
+                                        FeatureCatalog.allFeatures.firstOrNull { it.id == "instant_urdu_translator" }
+                                            ?.let { viewModel.openFeature(it) }
+                                    },
+                                    onQuickTeamMeeting = {
+                                        FeatureCatalog.allFeatures.firstOrNull { it.id == "ai_team_meeting" }
+                                            ?.let { viewModel.openFeature(it) }
+                                    },
+                                    onQuickRealGame = {
+                                        FeatureCatalog.allFeatures.firstOrNull { it.id == "real_game_maker" }
+                                            ?.let { viewModel.openFeature(it) }
+                                    },
+                                    onOpenAstraHub = { viewModel.openAstraHub() }
+                                )
+
+                                AppTab.VOICE -> VoiceChatScreen(
+                                    messages = voiceMessages,
+                                    profile = profile,
+                                    isLoading = isAiLoading,
+                                    onBack = { viewModel.selectTab(AppTab.HOME) },
+                                    onSendMessage = { viewModel.sendVoiceMessage(it) },
+                                    onClearHistory = { viewModel.clearVoiceHistory() },
+                                    onVoiceGenderChange = { viewModel.setVoiceGender(it) },
+                                    onOpenLiveTranslate = {
+                                        FeatureCatalog.allFeatures.firstOrNull { it.id == "instant_urdu_translator" }
+                                            ?.let { viewModel.openFeature(it) }
+                                    }
+                                )
+
+                                AppTab.SHOP -> ShopAccountsScreen(
+                                    entries = shopEntries,
+                                    summary = shopSummary,
+                                    onBack = { viewModel.selectTab(AppTab.HOME) },
+                                    onAddEntry = { title, amount, isIncome, category, note ->
+                                        viewModel.addShopEntry(title, amount, isIncome, category, note)
+                                    },
+                                    onDeleteEntry = { viewModel.deleteShopEntry(it) }
+                                )
+
+                                AppTab.TASKS -> TaskRunnerScreen(
+                                    tasks = tasks,
+                                    onBack = { viewModel.selectTab(AppTab.HOME) },
+                                    onAddTask = { title, goal, steps -> viewModel.addTask(title, goal, steps) },
+                                    onAdvanceTask = { viewModel.advanceTask(it) },
+                                    onTogglePause = { viewModel.toggleTaskPause(it) },
+                                    onDeleteTask = { viewModel.deleteTask(it) }
+                                )
+
+                                AppTab.ACCOUNT -> AccountPlansScreen(
+                                    profile = profile,
+                                    onBack = { viewModel.selectTab(AppTab.HOME) },
+                                    onOwnerModeToggle = { viewModel.setOwnerMode(it) },
+                                    onVoiceGenderChange = { viewModel.setVoiceGender(it) },
+                                    onOpenOwnerLock = {
+                                        FeatureCatalog.allFeatures.firstOrNull { it.id == "owner_special_lock" }
+                                            ?.let { viewModel.openFeature(it) }
+                                    },
+                                    onOpenUdharBook = {
+                                        FeatureCatalog.allFeatures.firstOrNull { it.id == "udhar_book_ai" }
+                                            ?.let { viewModel.openFeature(it) }
+                                    }
+                                )
+                            }
                         }
                     }
                 }

@@ -83,7 +83,7 @@ object AstraCatalog {
             type = AstraModuleType.SEARCH,
             icon = Icons.Rounded.Search,
             imageRes = R.drawable.img_feat_10_research_1798297323504,
-            description = "Light, instant search across all 62 Imtiaz Shar AI tools, your saved Astra Memories, and one-tap Google Web search."
+            description = "Light, instant search across all 100 Imtiaz Shar AI tools, your saved Astra Memories, and one-tap Google Web search."
         ),
         AstraFeatureItem(
             id = "astra_memory",
@@ -111,14 +111,14 @@ object AstraCatalog {
         AstraFeatureItem(
             id = "astra_urdu_translate",
             title = "Live Translate (Urdu)",
-            subtitle = "Any language → Urdu speech",
-            badge = "AI • Needs Firebase",
-            isLiveLocal = false,
+            subtitle = "Real Urdu ↔ English Voice",
+            badge = "Live On-Device",
+            isLiveLocal = true,
             type = AstraModuleType.TRANSLATE_URDU,
             icon = Icons.Rounded.Translate,
             imageRes = R.drawable.img_feat_17_urduvoice_1798297341505,
-            description = "Translate phrases quickly into clear Urdu and play them aloud with Male or Female voice tuning.",
-            promptHint = "Example: Translate 'Thank you for visiting my shop' into Urdu."
+            description = "Real ML Kit Urdu ↔ English translator with Mic input, Male/Female Speaker playback, offline pack support, and Firebase config status.",
+            promptHint = "Speak or type Urdu / English to translate instantly."
         ),
         AstraFeatureItem(
             id = "astra_code_think",

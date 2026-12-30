@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.local.ShopEntry
+import com.example.ui.components.TabTopBar
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.CoralContainer
 import com.example.ui.theme.EmeraldAccent
@@ -71,10 +73,13 @@ private enum class LedgerFilter(val label: String) {
 fun ShopAccountsScreen(
     entries: List<ShopEntry>,
     summary: ShopSummary,
+    onBack: () -> Unit,
     onAddEntry: (title: String, amountPkr: Double, isIncome: Boolean, category: String, note: String) -> Unit,
     onDeleteEntry: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler { onBack() }
+
     var filter by remember { mutableStateOf(LedgerFilter.ALL) }
     var showAddDialog by remember { mutableStateOf(false) }
     var addAsIncome by remember { mutableStateOf(true) }
@@ -96,15 +101,11 @@ fun ShopAccountsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Text(
-                    text = "Shop Accounts",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Saved locally on this device (Room SQLite) • Instant PKR profit",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                TabTopBar(
+                    title = "Shop Accounts",
+                    subtitle = "دکان کا حساب • Instant PKR Profit",
+                    onBack = onBack,
+                    backTag = "shop_back_button"
                 )
             }
 
@@ -167,13 +168,14 @@ fun ShopAccountsScreen(
                             addAsIncome = true
                             showAddDialog = true
                         },
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = EmeraldContainer,
                             contentColor = EmeraldAccent
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("add_income_button")
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -185,13 +187,14 @@ fun ShopAccountsScreen(
                             addAsIncome = false
                             showAddDialog = true
                         },
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = CoralContainer,
                             contentColor = CoralAlert
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("add_expense_button")
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))

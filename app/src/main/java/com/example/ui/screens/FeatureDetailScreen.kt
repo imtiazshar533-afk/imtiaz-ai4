@@ -1,8 +1,11 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,9 +38,11 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Emergency
 import androidx.compose.material.icons.rounded.Hardware
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.PhonelinkErase
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -56,6 +61,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -103,6 +109,8 @@ import com.example.ui.theme.SkyContainer
 import com.example.ui.theme.SkyInfo
 import com.example.util.ExternalIntents
 import com.example.util.NetworkSnapshot
+import com.example.util.PhotoAnalysisSummary
+import com.example.util.PhotoInspector
 import com.example.util.VoiceSpeaker
 import java.util.Locale
 
@@ -127,9 +135,26 @@ fun FeatureDetailScreen(
     onSaveOwnerPin: (String) -> Unit,
     onClearOwnerPin: () -> Unit,
     onSetOwnerMode: (Boolean) -> Unit,
+    onVoiceGenderChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
+
+    if (feature.actionType == FeatureActionType.AI_TEAM_MEETING) {
+        AiTeamMeetingScreen(
+            onEndCall = onBack,
+            modifier = modifier
+        )
+        return
+    }
+
+    if (feature.actionType == FeatureActionType.REAL_GAME_MAKER) {
+        RealGameMakerScreen(
+            onBack = onBack,
+            modifier = modifier
+        )
+        return
+    }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -137,8 +162,17 @@ fun FeatureDetailScreen(
     var destinationText by remember { mutableStateOf("") }
     var isSpeaking by remember { mutableStateOf(false) }
     var showAddUdharDialog by remember { mutableStateOf(false) }
+    var photoInfo by remember(attachedBitmap) { mutableStateOf<PhotoAnalysisSummary?>(null) }
     val udharDateFormat = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.US) }
     val isFemale = profile.voiceGender == "FEMALE"
+
+    LaunchedEffect(attachedBitmap) {
+        photoInfo = if (attachedBitmap != null) {
+            PhotoInspector.inspect(attachedBitmap)
+        } else {
+            null
+        }
+    }
 
     val speaker = remember {
         VoiceSpeaker(context) { active -> isSpeaking = active }
@@ -158,11 +192,16 @@ fun FeatureDetailScreen(
                 }
                 if (decoded != null) {
                     onBitmapPicked(decoded)
+                    Toast.makeText(
+                        context,
+                        "تصویر منتخب ہو گئی! (Photo ready)",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 } else {
                     Toast.makeText(
                         context,
-                        "Could not load this image. Please try another photo.",
-                        Toast.LENGTH_SHORT
+                        "تصویر نہیں کھل سکی۔ کوئی اور تصویر منتخب کریں۔",
+                        Toast.LENGTH_LONG
                     ).show()
                 }
             }
@@ -174,6 +213,11 @@ fun FeatureDetailScreen(
     ) { bitmap ->
         if (bitmap != null) {
             onBitmapPicked(bitmap)
+            Toast.makeText(
+                context,
+                "کیمرہ تصویر آ گئی! (Camera photo captured)",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -184,15 +228,54 @@ fun FeatureDetailScreen(
             runCatching { cameraLauncher.launch(null) }.onFailure {
                 Toast.makeText(
                     context,
-                    "Camera is unavailable on this device. Please choose a photo instead.",
-                    Toast.LENGTH_SHORT
+                    "کیمرہ دستیاب نہیں ہے۔ گیلری سے تصویر چنیں۔",
+                    Toast.LENGTH_LONG
                 ).show()
             }
         } else {
             Toast.makeText(
                 context,
-                "Camera permission denied. You can still pick a photo from gallery.",
-                Toast.LENGTH_SHORT
+                "کیمرہ کی اجازت نہیں ملی۔ گیلری سے تصویر منتخب کریں۔",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                promptText = if (promptText.isBlank()) spoken else "$promptText $spoken"
+            } else {
+                Toast.makeText(context, "آواز نہیں سنی گئی۔ دوبارہ بولیں۔", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "اب بولیں • Speak your prompt")
+            }
+            runCatching { speechLauncher.launch(intent) }.onFailure {
+                Toast.makeText(
+                    context,
+                    "وائس سروس دستیاب نہیں ہے۔ ٹائپ کر کے لکھیں۔",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        } else {
+            Toast.makeText(
+                context,
+                "مائیک کی اجازت درکار ہے۔ (Mic permission needed)",
+                Toast.LENGTH_LONG
             ).show()
         }
     }
@@ -202,20 +285,26 @@ fun FeatureDetailScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.testTag("feature_back_button")
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = ObsidianCard,
+                modifier = Modifier.border(1.dp, ObsidianBorder, RoundedCornerShape(14.dp))
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back to Home",
-                    tint = MaterialTheme.colorScheme.onBackground
-                )
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.testTag("feature_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back to Home",
+                        tint = GoldBright
+                    )
+                }
             }
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "#${feature.number} • ${feature.title}",
@@ -485,9 +574,25 @@ fun FeatureDetailScreen(
                     }
                 }
 
+                FeatureActionType.LIVE_TRANSLATE -> {
+                    item {
+                        LiveTranslatePanel(
+                            profile = profile,
+                            onVoiceGenderChange = onVoiceGenderChange
+                        )
+                    }
+                }
+
+                FeatureActionType.AI_TEAM_MEETING,
+                FeatureActionType.REAL_GAME_MAKER -> Unit
+
+                FeatureActionType.GAME_STUDIO,
                 FeatureActionType.PHOTO_AI,
                 FeatureActionType.PROMPT_AI,
                 FeatureActionType.AUDIO_AI -> {
+                    if (feature.actionType == FeatureActionType.GAME_STUDIO) {
+                        item { ImtiazCityGamePanel() }
+                    }
                     item { FirebaseSampleBanner() }
 
                     if (feature.actionType == FeatureActionType.PHOTO_AI) {
@@ -504,15 +609,52 @@ fun FeatureDetailScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     if (attachedBitmap != null) {
-                                        Image(
-                                            bitmap = attachedBitmap.asImageBitmap(),
-                                            contentDescription = "Selected photo preview",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .aspectRatio(4f / 3f)
-                                                .clip(RoundedCornerShape(14.dp))
-                                        )
+                                        Box(modifier = Modifier.fillMaxWidth()) {
+                                            Image(
+                                                bitmap = attachedBitmap.asImageBitmap(),
+                                                contentDescription = "Selected photo preview",
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .aspectRatio(4f / 3f)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                            )
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = ObsidianDeep.copy(alpha = 0.85f),
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(8.dp)
+                                            ) {
+                                                IconButton(
+                                                    onClick = { onBitmapPicked(null) },
+                                                    modifier = Modifier.testTag("remove_photo_button")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Close,
+                                                        contentDescription = "Remove photo",
+                                                        tint = CoralAlert
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        photoInfo?.let { info ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(EmeraldContainer.copy(alpha = 0.72f))
+                                                    .border(1.dp, EmeraldAccent.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "Live Photo Check: ${info.toDisplayLine()}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = EmeraldAccent
+                                                )
+                                            }
+                                        }
                                     } else {
                                         Box(
                                             modifier = Modifier
@@ -604,35 +746,56 @@ fun FeatureDetailScreen(
                                         .fillMaxWidth()
                                         .testTag("feature_prompt_input")
                                 )
-                                Button(
-                                    onClick = {
-                                        onRunPrompt(
-                                            promptText.ifBlank { feature.promptHint.ifBlank { feature.title } },
-                                            feature,
-                                            attachedBitmap != null
-                                        )
-                                    },
-                                    enabled = !isLoading,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 50.dp)
-                                        .testTag("feature_run_button")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    if (isLoading) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            strokeWidth = 2.dp,
-                                            color = MaterialTheme.colorScheme.onPrimary
+                                    OutlinedButton(
+                                        onClick = {
+                                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        },
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 52.dp)
+                                            .testTag("feature_mic_prompt_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Mic,
+                                            contentDescription = "Speak prompt",
+                                            tint = GoldBright
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Generating sample…")
-                                    } else {
-                                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            if (feature.actionType == FeatureActionType.PHOTO_AI) stringResource(R.string.analyze_with_ai)
-                                            else stringResource(R.string.run_prompt)
-                                        )
+                                    }
+                                    Button(
+                                        onClick = {
+                                            onRunPrompt(
+                                                promptText.ifBlank { feature.promptHint.ifBlank { feature.title } },
+                                                feature,
+                                                attachedBitmap != null
+                                            )
+                                        },
+                                        enabled = !isLoading,
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 52.dp)
+                                            .testTag("feature_run_button")
+                                    ) {
+                                        if (isLoading) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(18.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.onPrimary
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("جواب بن رہا ہے…")
+                                        } else {
+                                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                if (feature.actionType == FeatureActionType.PHOTO_AI) stringResource(R.string.analyze_with_ai)
+                                                else stringResource(R.string.run_prompt)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -691,7 +854,14 @@ fun FeatureDetailScreen(
                     }
                 }
 
-                else -> Unit
+                else -> {
+                    item {
+                        NoticeCallout(
+                            text = "یہ ٹول ہوم اسکرین کے بٹن سے براہِ راست کھلتا ہے۔ واپس جانے کے لیے اوپر Back بٹن دبائیں۔",
+                            isWarning = false
+                        )
+                    }
+                }
             }
         }
     }

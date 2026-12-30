@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.local.AutonomousTask
 import com.example.ui.components.NoticeCallout
+import com.example.ui.components.TabTopBar
 import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.ObsidianBorder
@@ -60,12 +62,15 @@ import kotlin.math.roundToInt
 @Composable
 fun TaskRunnerScreen(
     tasks: List<AutonomousTask>,
+    onBack: () -> Unit,
     onAddTask: (title: String, goal: String, totalSteps: Int) -> Unit,
     onAdvanceTask: (AutonomousTask) -> Unit,
     onTogglePause: (AutonomousTask) -> Unit,
     onDeleteTask: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler { onBack() }
+
     var showCreate by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -75,15 +80,11 @@ fun TaskRunnerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Text(
-                    text = "Long Task Runner",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Queue multi-step projects and track progress locally",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                TabTopBar(
+                    title = "Long Task Runner",
+                    subtitle = "اپنے بڑے کام مرحلہ وار محفوظ رکھیں",
+                    onBack = onBack,
+                    backTag = "tasks_back_button"
                 )
             }
 
@@ -205,9 +206,10 @@ fun TaskRunnerScreen(
                             if (task.status != "Completed") {
                                 Button(
                                     onClick = { onAdvanceTask(task) },
+                                    shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = 52.dp)
                                         .testTag("advance_task_${task.id}")
                                 ) {
                                     Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -216,8 +218,9 @@ fun TaskRunnerScreen(
                                 }
                                 OutlinedButton(
                                     onClick = { onTogglePause(task) },
+                                    shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = 52.dp)
                                         .testTag("pause_task_${task.id}")
                                 ) {
                                     Icon(

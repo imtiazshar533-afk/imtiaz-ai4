@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "RealGameSave": {
+      "title": "RealGameSave",
+      "description": "Permanent cloud save of a user's Real Game Maker world state stored in the Geems collection (never deleted).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this saved game."
+        },
+        "worldTitle": {
+          "type": "string",
+          "description": "Display name of the saved world."
+        },
+        "location": {
+          "type": "string",
+          "enum": ["CITY_NIGHT", "KARACHI_CLIFTON", "LAHORE_MALL", "MURREE_HILLS", "DESERT_HIGHWAY", "CITY_DAY"],
+          "description": "Active environment theme."
+        },
+        "weather": {
+          "type": "string",
+          "enum": ["CLEAR", "RAIN", "SNOW", "FOG", "SUNSET"],
+          "description": "Active weather condition."
+        },
+        "carCount": { "type": "integer", "description": "Number of cars on the road (0..12)." },
+        "truckCount": { "type": "integer", "description": "Number of trucks on the road (0..8)." },
+        "policeCount": { "type": "integer", "description": "Number of police cars (0..6)." },
+        "busCount": { "type": "integer", "description": "Number of buses (0..5)." },
+        "bikeCount": { "type": "integer", "description": "Number of motorcycles (0..8)." },
+        "treeDensity": { "type": "integer", "description": "Density of roadside trees (0..6)." },
+        "buildingDensity": { "type": "integer", "description": "Density of skyline buildings (0..6)." },
+        "speedMultiplier": { "type": "number", "description": "Movement speed multiplier (0.5..2.5)." },
+        "nightMode": { "type": "boolean", "description": "Whether night lighting is enabled." },
+        "headlightsEnabled": { "type": "boolean", "description": "Whether vehicle headlights are turned on." },
+        "playerLane": { "type": "number", "description": "Horizontal lane position (-1.0..1.0)." },
+        "distanceMeters": { "type": "number", "description": "Total distance walked in meters." },
+        "saveCount": { "type": "integer", "description": "Number of saves recorded for this world." },
+        "lastPrompt": { "type": "string", "description": "Last prompt used to modify the world." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "worldTitle", "location", "weather",
+        "carCount", "truckCount", "policeCount", "busCount", "bikeCount",
+        "treeDensity", "buildingDensity", "speedMultiplier",
+        "nightMode", "headlightsEnabled", "playerLane",
+        "distanceMeters", "saveCount", "lastPrompt", "createdAt", "updatedAt"
+      ]
+    },
+    "TeamMeetingMessage": {
+      "title": "TeamMeetingMessage",
+      "description": "A single spoken message from Owner Imtiaz or an AI agent in Monthly Team Meeting.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the meeting owner." },
+        "speakerId": {
+          "type": "string",
+          "enum": ["owner", "jarvis", "editor", "manager", "munshi"],
+          "description": "Identifier of who spoke this message."
+        },
+        "speakerName": { "type": "string", "description": "Display name of speaker." },
+        "role": { "type": "string", "description": "Role of speaker." },
+        "message": { "type": "string", "description": "Message text in Urdu/English." },
+        "meetingTitle": { "type": "string", "description": "Title of meeting session." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "speakerId", "speakerName", "role", "message", "meetingTitle", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/Geems/{gameId}": {
+      "schema": { "$ref": "#/entities/RealGameSave" },
+      "description": "Primary permanent Real Game Maker saves collection (delete disabled)."
+    },
+    "/users/{userId}/games/{gameId}": {
+      "schema": { "$ref": "#/entities/RealGameSave" },
+      "description": "Legacy backup location for migration to Geems."
+    },
+    "/users/{userId}/team_meeting_chats/{messageId}": {
+      "schema": { "$ref": "#/entities/TeamMeetingMessage" },
+      "description": "Saved AI Team Meeting chat messages for each user."
+    }
+  }
+}

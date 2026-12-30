@@ -7,20 +7,20 @@
     <string name="nav_shop">Shop</string>
     <string name="nav_tasks">Tasks</string>
     <string name="nav_account">Account</string>
-    <string name="firebase_notice">Sample Mode: Enable Firebase to connect live Gemini AI answers, vision, and Urdu translation.</string>
-    <string name="type_message_hint">Type your message or question…</string>
-    <string name="mic_listen">Tap Mic to Speak</string>
-    <string name="mic_listening">Listening…</string>
+    <string name="firebase_notice">Firebase Connected ✓ • لائیو Gemini AI اور Cloud Save آن ہے۔</string>
+    <string name="type_message_hint">اپنا پیغام یا سوال لکھیں… (Type message)</string>
+    <string name="mic_listen">مائیک دبائیں اور بولیں</string>
+    <string name="mic_listening">سن رہا ہے… (Listening…)</string>
     <string name="send">Send</string>
     <string name="speak">Speak</string>
     <string name="stop_speaking">Stop</string>
     <string name="male_voice">Male Voice</string>
     <string name="female_voice">Female Voice</string>
-    <string name="search_features_hint">Search all 62 features…</string>
+    <string name="search_features_hint">Search all 100 features…</string>
     <string name="pick_photo">Choose Photo</string>
     <string name="take_photo">Open Camera</string>
-    <string name="analyze_with_ai">Analyze (Sample AI)</string>
-    <string name="run_prompt">Run Prompt (Sample AI)</string>
+    <string name="analyze_with_ai">Analyze Photo (Live Gemini AI)</string>
+    <string name="run_prompt">Generate Answer (Live Gemini AI)</string>
     <string name="hardware_limit_title">Real-World Hardware Notice</string>
     <string name="medical_disclaimer">Medical Notice: This app cannot diagnose disease. Always consult a qualified doctor or hospital for health symptoms.</string>
 </resources>

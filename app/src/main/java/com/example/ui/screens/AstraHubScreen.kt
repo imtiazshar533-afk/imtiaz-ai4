@@ -382,15 +382,9 @@ fun AstraHubScreen(
                             onSpeakToggle = speakToggle
                         )
 
-                        AstraModuleType.TRANSLATE_URDU -> AstraPromptBox(
-                            module = activeModule,
-                            hasAttachment = false,
-                            outputText = outputText,
-                            errorText = errorText,
-                            isLoading = isLoading,
-                            isSpeaking = isSpeaking,
-                            onRunPrompt = onRunPrompt,
-                            onSpeakToggle = speakToggle
+                        AstraModuleType.TRANSLATE_URDU -> LiveTranslatePanel(
+                            profile = profile,
+                            onVoiceGenderChange = onVoiceGenderChange
                         )
 
                         AstraModuleType.CODE_THINK -> AstraPromptBox(

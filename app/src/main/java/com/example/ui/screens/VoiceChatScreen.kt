@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -67,6 +68,7 @@ import com.example.R
 import com.example.data.local.AppProfileEntity
 import com.example.data.local.ChatMessageEntity
 import com.example.ui.components.FirebaseSampleBanner
+import com.example.ui.components.TabTopBar
 import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.GoldContainer
@@ -81,11 +83,15 @@ fun VoiceChatScreen(
     messages: List<ChatMessageEntity>,
     profile: AppProfileEntity,
     isLoading: Boolean,
+    onBack: () -> Unit,
     onSendMessage: (String) -> Unit,
     onClearHistory: () -> Unit,
     onVoiceGenderChange: (String) -> Unit,
+    onOpenLiveTranslate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler { onBack() }
+
     val context = LocalContext.current
     var draft by remember { mutableStateOf("") }
     var isSpeaking by remember { mutableStateOf(false) }
@@ -99,9 +105,10 @@ fun VoiceChatScreen(
         onDispose { speaker.release() }
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
+    LaunchedEffect(messages.size, isLoading) {
+        val total = messages.size + (if (isLoading) 1 else 0)
+        if (total > 0) {
+            listState.animateScrollToItem(total - 1)
         }
     }
 
@@ -115,6 +122,12 @@ fun VoiceChatScreen(
                 draft = spoken
                 onSendMessage(spoken)
                 draft = ""
+            } else {
+                Toast.makeText(
+                    context,
+                    "آواز سنائی نہیں دی۔ دوبارہ بولیں۔ (No speech detected)",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
@@ -126,15 +139,15 @@ fun VoiceChatScreen(
                 RecognizerIntent.EXTRA_LANGUAGE,
                 if (preferUrdu) "ur-PK" else Locale.getDefault().toLanguageTag()
             )
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak now for Imtiaz AI")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "اب بولیں • Speak now for Imtiaz AI")
         }
         runCatching {
             speechLauncher.launch(intent)
         }.onFailure {
             Toast.makeText(
                 context,
-                "Speech recognition service not available on this device.",
-                Toast.LENGTH_SHORT
+                "اس فون میں وائس ٹو ٹیکسٹ سروس دستیاب نہیں ہے۔ ٹائپ کر کے بھیجیں۔",
+                Toast.LENGTH_LONG
             ).show()
         }
     }
@@ -147,8 +160,8 @@ fun VoiceChatScreen(
         } else {
             Toast.makeText(
                 context,
-                "Microphone permission is needed to listen to your voice.",
-                Toast.LENGTH_SHORT
+                "مائیک استعمال کرنے کی اجازت درکار ہے۔ (Mic permission required)",
+                Toast.LENGTH_LONG
             ).show()
         }
     }
@@ -160,37 +173,26 @@ fun VoiceChatScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        // Header + voice controls
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "Voice & Urdu Studio",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Talk live • Male or Female TTS • Instant Urdu flow",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (messages.isNotEmpty()) {
-                IconButton(
-                    onClick = onClearHistory,
-                    modifier = Modifier.testTag("clear_voice_chat_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Clear conversation",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        TabTopBar(
+            title = "Voice & Chat AI",
+            subtitle = "Urdu & English • Male/Female Voice",
+            onBack = onBack,
+            backTag = "voice_back_button",
+            trailing = {
+                if (messages.isNotEmpty()) {
+                    IconButton(
+                        onClick = onClearHistory,
+                        modifier = Modifier.testTag("clear_voice_chat_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = "Clear conversation",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
-        }
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -255,6 +257,30 @@ fun VoiceChatScreen(
             )
         }
 
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = onOpenLiveTranslate,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = EmeraldAccent,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .testTag("voice_open_live_translate_button")
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Translate,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "اصلی اردو ↔ انگریزی ترجمہ (Live Translate)",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+            )
+        }
         Spacer(modifier = Modifier.height(8.dp))
         FirebaseSampleBanner()
         Spacer(modifier = Modifier.height(10.dp))
@@ -379,21 +405,28 @@ fun VoiceChatScreen(
 
             if (isLoading) {
                 item {
-                    Row(
-                        modifier = Modifier.padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        modifier = Modifier
+                            .border(1.dp, EmeraldAccent.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
+                        shape = RoundedCornerShape(16.dp),
+                        color = ObsidianCard
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Preparing reply…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.5.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Soch raha hai... (سوچ رہا ہے…)",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = EmeraldAccent
+                            )
+                        }
                     }
                 }
             }

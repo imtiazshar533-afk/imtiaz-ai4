@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.AppProfileEntity
 import com.example.ui.components.FirebaseSampleBanner
 import com.example.ui.components.NoticeCallout
+import com.example.ui.components.TabTopBar
 import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.GoldBright
@@ -64,12 +66,15 @@ import com.example.ui.theme.ObsidianCard
 @Composable
 fun AccountPlansScreen(
     profile: AppProfileEntity,
+    onBack: () -> Unit,
     onOwnerModeToggle: (Boolean) -> Unit,
     onVoiceGenderChange: (String) -> Unit,
     onOpenOwnerLock: () -> Unit,
     onOpenUdharBook: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler { onBack() }
+
     var showPinDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -78,15 +83,11 @@ fun AccountPlansScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text(
-                text = "Owner & Plans",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = "Admin profile, 50 free credits rules & voice settings",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            TabTopBar(
+                title = "Owner & Plans",
+                subtitle = "امتیاز شر • 50 Free Credits • Voice",
+                onBack = onBack,
+                backTag = "account_back_button"
             )
         }
 
@@ -284,7 +285,7 @@ fun AccountPlansScreen(
 
         item {
             FirebaseSampleBanner(
-                text = "Firebase setup was declined, so Gemini AI features return clearly labeled sample responses and Shop Accounts/Tasks are stored locally on this device. Enable Firebase in AI Studio anytime to activate live Gemini AI, Urdu vision reading, and Google Sign-In owner verification."
+                text = "آف لائن سیمپل موڈ: اصل AI جوابات، تصویر پڑھنا اور Google Sign-In کے لیے انٹرنیٹ اور Firebase سیٹ اپ درکار ہے۔ آپ کا دکان کا حساب، ادھار بک اور ٹاسکس موبائل میں محفوظ ہیں۔"
             )
         }
 

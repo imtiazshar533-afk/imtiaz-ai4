@@ -32,8 +32,12 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.VideoCall
+import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -91,6 +95,10 @@ fun HomeScreen(
     onFeatureClick: (FeatureItem) -> Unit,
     onQuickTab: (AppTab) -> Unit,
     onQuickNetwork: () -> Unit,
+    onQuickGame: () -> Unit,
+    onQuickTranslate: () -> Unit,
+    onQuickTeamMeeting: () -> Unit,
+    onQuickRealGame: () -> Unit,
     onOpenAstraHub: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -108,16 +116,100 @@ fun HomeScreen(
             .crossfade(false)
             .build()
     }
+    val logoRequest = remember(context) {
+        ImageRequest.Builder(context)
+            .data(R.drawable.ic_launcher_art_1798296560562)
+            .size(160, 160)
+            .allowRgb565(true)
+            .crossfade(false)
+            .build()
+    }
+    val astraBannerRequest = remember(context) {
+        ImageRequest.Builder(context)
+            .data(R.drawable.img_astra_hub_banner_1798353700607)
+            .size(720, 260)
+            .allowRgb565(true)
+            .crossfade(false)
+            .build()
+    }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 158.dp),
         modifier = modifier
             .fillMaxSize()
             .testTag("home_features_grid"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Branded Top Bar with Imtiaz AI Logo
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    AsyncImage(
+                        model = logoRequest,
+                        contentDescription = "Imtiaz AI Logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(1.5.dp, GoldBright, RoundedCornerShape(14.dp))
+                    )
+                    Column {
+                        Text(
+                            text = "Imtiaz AI",
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            color = GoldBright
+                        )
+                        Text(
+                            text = "Owner: Imtiaz Shar • 100 Tools + Astra",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (profile.isOwnerMode) GoldContainer.copy(alpha = 0.94f)
+                            else EmeraldContainer.copy(alpha = 0.94f)
+                        )
+                        .border(
+                            1.dp,
+                            if (profile.isOwnerMode) GoldBright.copy(alpha = 0.45f)
+                            else EmeraldAccent.copy(alpha = 0.45f),
+                            RoundedCornerShape(50)
+                        )
+                        .clickable { onQuickTab(AppTab.ACCOUNT) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.VerifiedUser,
+                        contentDescription = "Account status",
+                        tint = if (profile.isOwnerMode) GoldBright else EmeraldAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (profile.isOwnerMode) "FREE" else "${profile.creditsRemaining} cr",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = if (profile.isOwnerMode) GoldBright else EmeraldAccent
+                    )
+                }
+            }
+        }
+
         // Hero Banner Header
         item(span = { GridItemSpan(maxLineSpan) }) {
             Box(
@@ -185,7 +277,7 @@ fun HomeScreen(
                             )
                         }
                         Text(
-                            text = "62 TOOLS",
+                            text = "100 TOOLS",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -198,7 +290,7 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "All 62 features on Home • Voice, Urdu, Shop & Honest Tools",
+                            text = "All 100 features • Team Meeting, Real Game Maker & Voice",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -207,45 +299,219 @@ fun HomeScreen(
             }
         }
 
-        // Quick Action Strip (Live on-device tools)
+        // Quick Action 2x2 Grid (Live on-device tools + Playable Game)
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QuickLiveTile(
+                        title = "Talk Mic",
+                        subtitle = if (profile.voiceGender == "FEMALE") "Female Voice" else "Male Voice",
+                        icon = Icons.Rounded.Mic,
+                        tint = MaterialTheme.colorScheme.primary,
+                        container = GoldContainer,
+                        onClick = { onQuickTab(AppTab.VOICE) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_voice_button")
+                    )
+                    QuickLiveTile(
+                        title = "Play Game",
+                        subtitle = "City Rush 60fps",
+                        icon = Icons.Rounded.SportsEsports,
+                        tint = GoldBright,
+                        container = GoldContainer,
+                        onClick = onQuickGame,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_game_button")
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QuickLiveTile(
+                        title = "Shop",
+                        subtitle = "PKR ${String.format(Locale.US, "%.0f", shopSummary.netProfit)}",
+                        icon = Icons.Rounded.Storefront,
+                        tint = EmeraldAccent,
+                        container = EmeraldContainer,
+                        onClick = { onQuickTab(AppTab.SHOP) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_shop_button")
+                    )
+                    QuickLiveTile(
+                        title = "Net Speed",
+                        subtitle = "Live Check",
+                        icon = Icons.Rounded.NetworkCheck,
+                        tint = SkyInfo,
+                        container = SkyContainer,
+                        onClick = onQuickNetwork,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_network_button")
+                    )
+                }
+            }
+        }
+
+        // One-tap AI Team Meeting (Video Call with 4 Urdu AI Agents)
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .border(1.5.dp, Color(0xFF3B82F6).copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+                    .clickable(onClick = onQuickTeamMeeting)
+                    .testTag("quick_team_meeting_button"),
+                color = Color(0xFF0F213E),
+                shape = RoundedCornerShape(18.dp)
             ) {
-                QuickLiveTile(
-                    title = "Talk Mic",
-                    subtitle = if (profile.voiceGender == "FEMALE") "Female Voice" else "Male Voice",
-                    icon = Icons.Rounded.Mic,
-                    tint = MaterialTheme.colorScheme.primary,
-                    container = GoldContainer,
-                    onClick = { onQuickTab(AppTab.VOICE) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("quick_voice_button")
-                )
-                QuickLiveTile(
-                    title = "Shop",
-                    subtitle = "PKR ${String.format(Locale.US, "%.0f", shopSummary.netProfit)}",
-                    icon = Icons.Rounded.Storefront,
-                    tint = EmeraldAccent,
-                    container = EmeraldContainer,
-                    onClick = { onQuickTab(AppTab.SHOP) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("quick_shop_button")
-                )
-                QuickLiveTile(
-                    title = "Net Speed",
-                    subtitle = "Live Check",
-                    icon = Icons.Rounded.NetworkCheck,
-                    tint = SkyInfo,
-                    container = SkyContainer,
-                    onClick = onQuickNetwork,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("quick_network_button")
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF3B82F6)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.VideoCall,
+                            contentDescription = "Open AI Team Meeting video call",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "AI Team Meeting (ویڈیو کال)",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFF93C5FD)
+                        )
+                        Text(
+                            text = "REC Monthly • Imtiaz + Jarvis, Editor, Manager, Munshi",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = Color(0xFF93C5FD)
+                    )
+                }
+            }
+        }
+
+        // One-tap Real Game Maker (Low-camera 3D world + Continue Game)
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .border(1.5.dp, GoldBright.copy(alpha = 0.78f), RoundedCornerShape(18.dp))
+                    .clickable(onClick = onQuickRealGame)
+                    .testTag("quick_real_game_button"),
+                color = GoldContainer.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(GoldBright),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.VideogameAsset,
+                            contentDescription = "Open Real Game Maker",
+                            tint = ObsidianDeep,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Real Game Maker • Continue Game",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = GoldBright
+                        )
+                        Text(
+                            text = "اردو میں بولیں: ٹرک، بارش، کراچی کلفٹن • ہمیشہ فون میں سیو",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = GoldBright
+                    )
+                }
+            }
+        }
+
+        // One-tap Real Live Translate Urdu <-> English button
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .border(1.5.dp, EmeraldAccent.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
+                    .clickable(onClick = onQuickTranslate)
+                    .testTag("quick_live_translate_button"),
+                color = EmeraldContainer.copy(alpha = 0.72f),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(EmeraldAccent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Translate,
+                            contentDescription = "Live Translate Urdu",
+                            tint = ObsidianDeep,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Live Translate Urdu (اردو ↔ انگلش)",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = EmeraldAccent
+                        )
+                        Text(
+                            text = "بولیں اور سنیں • Real On-Device Translation (No Sample Mode)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = EmeraldAccent
+                    )
+                }
             }
         }
 
@@ -265,7 +531,7 @@ fun HomeScreen(
                     .testTag("open_astra_hub_card")
             ) {
                 AsyncImage(
-                    model = R.drawable.img_astra_hub_banner_1798353700607,
+                    model = astraBannerRequest,
                     contentDescription = "ChatGPT 6.3 Astra Features",
                     placeholder = astraPainter,
                     error = astraPainter,
@@ -445,7 +711,7 @@ fun HomeScreen(
             }
         }
 
-        // All 62 Features Grid
+        // All 100 Features Grid
         items(
             items = features,
             key = { it.id },
@@ -478,7 +744,7 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Try searching by number (1–62) or clear filters.",
+                        text = "Try searching by number (1–100) or clear filters.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                     )

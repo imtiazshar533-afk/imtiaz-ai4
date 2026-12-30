@@ -4,8 +4,11 @@ import android.app.Application
 import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.util.Log
 import com.example.data.ai.AiRepository
-import com.example.data.ai.PlaceholderAiRepository
+import com.example.data.ai.FirebaseAiRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import com.example.data.local.AppDatabase
 import com.example.data.local.AppProfileEntity
 import com.example.data.local.AstraMemoryEntity
@@ -52,7 +55,7 @@ data class UdharSummary(
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = LocalDataRepository(AppDatabase.getInstance(application))
-    private val aiRepository: AiRepository = PlaceholderAiRepository()
+    private val aiRepository: AiRepository = FirebaseAiRepository()
 
     val isLiveAiConnected: Boolean = aiRepository.isLiveAiConnected
 
@@ -292,6 +295,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         featureId = "voice_hub"
                     )
                 )
+            } catch (e: TimeoutCancellationException) {
+                Log.e("MainViewModel", "Voice AI request timed out", e)
+                runCatching {
+                    repository.addMessage(
+                        ChatMessageEntity(
+                            role = "assistant",
+                            content = "جواب میں زیادہ وقت لگ گیا۔ براہِ کرم انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔",
+                            featureId = "voice_hub"
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Voice AI failed", e)
+                val errText = e.localizedMessage?.take(180) ?: "AI service error."
+                runCatching {
+                    repository.addMessage(
+                        ChatMessageEntity(
+                            role = "assistant",
+                            content = "لائیو AI جواب نہیں آ سکا: $errText",
+                            featureId = "voice_hub"
+                        )
+                    )
+                }
             } finally {
                 _isAiLoading.value = false
             }
@@ -308,24 +336,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_isAiLoading.value) return
         val currentProfile = profile.value
         if (!currentProfile.isOwnerMode && currentProfile.creditsRemaining <= 0) {
-            _featureError.value = "Free credits finished (0 left). Owner Imtiaz Shar is unlimited free; standard plan is 20,000 PKR/month."
+            _featureError.value = "مفت کریڈٹس ختم ہو گئے ہیں (0 باقی)۔ مالک امتیاز شر کے لیے ایپ مفت ہے۔ (Pro Plan: 20,000 PKR/mo)"
             return
         }
+        val bitmapToSend = if (hasPhoto) _attachedBitmap.value else null
         viewModelScope.launch {
             _isAiLoading.value = true
             _featureError.value = null
+            _featureOutput.value = null
             try {
                 if (!currentProfile.isOwnerMode) {
                     repository.saveProfile(currentProfile.copy(creditsRemaining = (currentProfile.creditsRemaining - 1).coerceAtLeast(0)))
                 }
-                val result = aiRepository.generateReply(
+                aiRepository.generateReplyStream(
                     prompt = prompt,
                     feature = feature,
-                    hasAttachedPhoto = hasPhoto
-                )
-                _featureOutput.value = result
+                    hasAttachedPhoto = hasPhoto || bitmapToSend != null,
+                    attachedBitmap = bitmapToSend
+                ).collect { partialText ->
+                    _featureOutput.value = partialText
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e("MainViewModel", "Feature AI timed out for ${feature.id}", e)
+                _featureError.value = "جواب میں زیادہ وقت لگ گیا۔ دوبارہ کوشش کریں۔"
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _featureError.value = e.localizedMessage ?: "Request failed."
+                Log.e("MainViewModel", "Feature AI failed for ${feature.id}", e)
+                val detail = e.localizedMessage?.take(200) ?: "Unknown Firebase AI error."
+                _featureError.value = "لائیو AI ایرر: $detail"
             } finally {
                 _isAiLoading.value = false
             }

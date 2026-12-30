@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.widget.Toast
 import java.util.Locale
 
 data class NetworkSnapshot(
@@ -72,7 +73,12 @@ class VoiceSpeaker(context: Context, private val onStateChange: (Boolean) -> Uni
     private var initializing = false
     private var released = false
 
-    private data class PendingSpeech(val text: String, val isFemale: Boolean, val preferUrdu: Boolean)
+    private data class PendingSpeech(
+        val text: String,
+        val isFemale: Boolean,
+        val preferUrdu: Boolean,
+        val targetLocale: Locale?
+    )
     private var pendingSpeech: PendingSpeech? = null
 
     private fun ensureInitialized() {
@@ -109,7 +115,9 @@ class VoiceSpeaker(context: Context, private val onStateChange: (Boolean) -> Uni
                     val queued = pendingSpeech
                     pendingSpeech = null
                     if (queued != null) {
-                        mainHandler.post { speakInternal(queued.text, queued.isFemale, queued.preferUrdu) }
+                        mainHandler.post {
+                            speakInternal(queued.text, queued.isFemale, queued.preferUrdu, queued.targetLocale)
+                        }
                     }
                 } else {
                     pendingSpeech = null
@@ -123,23 +131,36 @@ class VoiceSpeaker(context: Context, private val onStateChange: (Boolean) -> Uni
         }
     }
 
-    fun speak(text: String, isFemale: Boolean, preferUrdu: Boolean = false) {
+    fun speak(
+        text: String,
+        isFemale: Boolean,
+        preferUrdu: Boolean = false,
+        targetLocale: Locale? = null
+    ) {
         if (released || text.isBlank()) return
         if (!ready) {
-            pendingSpeech = PendingSpeech(text, isFemale, preferUrdu)
+            pendingSpeech = PendingSpeech(text, isFemale, preferUrdu, targetLocale)
             onStateChange(true)
             ensureInitialized()
             return
         }
-        speakInternal(text, isFemale, preferUrdu)
+        speakInternal(text, isFemale, preferUrdu, targetLocale)
     }
 
-    private fun speakInternal(text: String, isFemale: Boolean, preferUrdu: Boolean) {
+    private fun speakInternal(
+        text: String,
+        isFemale: Boolean,
+        preferUrdu: Boolean,
+        targetLocale: Locale?
+    ) {
         val engine = tts ?: return
         runCatching {
             val urduRegex = Regex("[\\u0600-\\u06FF]")
-            val shouldUseUrdu = preferUrdu || urduRegex.containsMatchIn(text)
-            val locale = if (shouldUseUrdu) Locale.forLanguageTag("ur-PK") else Locale.getDefault()
+            val locale = targetLocale ?: if (preferUrdu || urduRegex.containsMatchIn(text)) {
+                Locale.forLanguageTag("ur-PK")
+            } else {
+                Locale.US
+            }
             val langResult = engine.setLanguage(locale)
             if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
                 engine.setLanguage(Locale.US)
@@ -182,39 +203,70 @@ object ExternalIntents {
         } else {
             Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${Uri.encode(destination)}&travelmode=driving")
         }
-        runCatching {
+        val opened = runCatching {
             val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
+        }.isSuccess
+        if (!opened) {
+            Toast.makeText(
+                context,
+                "میپس ایپ نہیں ملی۔ انٹرنیٹ یا Google Maps چیک کریں۔",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
     fun dialNumber(context: Context, number: String) {
-        runCatching {
+        val opened = runCatching {
             val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
+        }.isSuccess
+        if (!opened) {
+            Toast.makeText(
+                context,
+                "ڈائلر نہیں کھل سکا۔ براہِ راست $number ڈائل کریں۔",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
     fun openFindMyDevice(context: Context) {
-        runCatching {
+        val opened = runCatching {
             val intent = Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse("https://www.google.com/android/find")
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
+        }.isSuccess
+        if (!opened) {
+            Toast.makeText(
+                context,
+                "براؤزر نہیں کھل سکا۔ google.com/android/find کھولیں۔",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
     fun openWebSearch(context: Context, query: String) {
         val clean = query.trim()
-        if (clean.isEmpty()) return
-        runCatching {
+        if (clean.isEmpty()) {
+            Toast.makeText(context, "پہلے کچھ لکھیں (Enter search text)", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val opened = runCatching {
             val intent = Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse("https://www.google.com/search?q=${Uri.encode(clean)}")
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
+        }.isSuccess
+        if (!opened) {
+            Toast.makeText(
+                context,
+                "انٹرنیٹ یا براؤزر دستیاب نہیں ہے۔",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 }
